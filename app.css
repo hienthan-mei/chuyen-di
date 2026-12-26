@@ -105,3 +105,16 @@ img.att{width:100%;border-radius:16px;margin-top:8px;display:block}
 details summary{margin:12px 0 6px;color:var(--rose);font-weight:700}.shares label{display:flex;align-items:center;gap:10px;margin:6px 0}.shares input{flex:1;min-width:0}
 .acts button:disabled{opacity:.4}
 .card.person{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left}.card.person .grow{flex:1}
+
+/* feedback round 1 */
+h1,h1 b{font-weight:700}
+dialog{padding:0 18px 20px}.dhead{position:sticky;top:0;z-index:4;background:var(--bg);display:flex;align-items:flex-start;gap:12px;padding:16px 0 8px}.dhead h2{flex:1;margin:8px 0 0}.dhead .rbtn{font-size:18px}
+.mdays{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;position:relative;padding:2px 0 6px}.mdays button{flex:none;width:62px;height:62px;padding:0;border-radius:22px;background:#fff;color:var(--ink);flex-direction:column;gap:2px;border:1px solid var(--line)}.mdays small{font-size:11px;font-weight:400}.mdays .on{background:var(--ink);color:#fff}
+[hidden]{display:none!important}
+.moved{font-size:12px;color:var(--rose);font-weight:700}
+#toast{display:flex;align-items:center;justify-content:center;gap:12px}#toast button{background:#fff;min-height:36px}
+.total .tbtns{display:flex;gap:8px;margin-top:14px}.tbtns button{flex:1;background:#fff;color:var(--rose);padding:0 10px}.tbtns button:first-child{flex:1.5}
+.mapbox iframe{display:block;width:100%;height:220px;border:0}.nomap{padding:34px 16px;text-align:center;color:var(--sub);background:var(--tint)}.mapbox a.addr{color:var(--ink);text-decoration:none}
+.trip{height:auto;min-height:180px}.trip>img{position:absolute;inset:0}.trip .tripopen{position:relative;min-height:180px;display:flex;flex-direction:column;justify-content:flex-end}
+.tripfoot{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:56px 16px 14px;width:100%}.tripfoot .tripname{position:static}.tripfoot .tripname b{line-height:1.25}.trip .tripfoot .faces{position:static}
+.mname{margin-bottom:8px}
