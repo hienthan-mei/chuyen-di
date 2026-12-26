@@ -1,0 +1,7 @@
+Đưa app lên GitHub Pages (miễn phí)
+1. Tạo tài khoản ở github.com, rồi tạo repository mới, chọn Public, tên ví dụ: chuyen-di
+2. Bấm "uploading an existing file", kéo tất cả file trong thư mục này vào, bấm Commit changes
+3. Vào Settings > Pages, mục Branch chọn main, bấm Save. Chờ vài phút là có link
+4. Trên iPhone mở link bằng Safari > nút Chia sẻ > Thêm vào MH chính
+5. Mở app từ màn hình chính > Nhập file sao lưu > chọn ai-cap.json
+Lưu ý: KHÔNG tải ai-cap.json lên GitHub, vì repository Public ai cũng xem được.
