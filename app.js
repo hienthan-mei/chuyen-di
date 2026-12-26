@@ -10,7 +10,7 @@ const money=(n,c)=>Number(n||0).toLocaleString('vi-VN',{maximumFractionDigits:c=
 const mapUrl=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
 const safeImg=u=>/^data:image\/(jpeg|png|webp|gif);base64,/.test(u||'')?u:'';
-const LISTS=['stops','tickets','hotels','expenses','todos','saved','contacts'];
+const LISTS=['stops','tickets','hotels','expenses','todos','saved','contacts','funds'];
 
 /* storage: IndexedDB, falls back to memory */
 let S={trips:[],cur:null},dbh=null,view='today',sub='menu',day=null;
@@ -20,7 +20,7 @@ function save(){if(!dbh)return warn();try{const t=dbh.transaction('kv','readwrit
 function say(m){let b=$('#dlg[open] .msg')||$('#toast');b.textContent=m;b.hidden=false;if(b.id==='toast')setTimeout(()=>b.hidden=true,3500)}
 function warn(){$('#warn').hidden=false}
 
-function newTrip(name,start,end){return {id:uid(),name,start,end,members:['Mình'],rates:{VND:1},city:'',stops:[],tickets:[],hotels:[],expenses:[],saved:[],contacts:[],
+function newTrip(name,start,end){return {id:uid(),name,start,end,members:['Mình'],rates:{VND:1},city:'',stops:[],tickets:[],hotels:[],expenses:[],funds:[],saved:[],contacts:[],
  todos:['Hộ chiếu, visa','Vé đi và về','Đặt khách sạn','Sim hoặc eSIM','Đổi tiền','Thuốc cá nhân','Sạc và ổ cắm'].map(t=>({id:uid(),text:t,who:'',done:false}))}}
 const trip=()=>S.trips.find(t=>t.id===S.cur)||null;
 
@@ -39,7 +39,8 @@ const F={
  stops:['Điểm đến',[['name','Tên địa điểm','text',1],['date','Ngày','date',1],['city','Thành phố'],['time','Giờ','time'],['hours','Giờ mở cửa'],['price','Giá vé'],['note','Lưu ý','area'],['img','Ảnh thật của nơi này','image']]],
  tickets:['Vé',[['kind','Loại','select',['Máy bay','Tàu','Xe','Tham quan']],['from','Đi từ','text',1],['to','Đến','text'],['date','Ngày','date'],['dep','Giờ đi','time'],['arr','Giờ đến','time'],['code','Mã đặt chỗ'],['note','Ghi chú','area'],['img','Ảnh vé hoặc mã QR','image']]],
  hotels:['Khách sạn',[['name','Tên khách sạn','text',1],['city','Thành phố'],['in','Nhận phòng','date'],['out','Trả phòng','date'],['address','Địa chỉ'],['note','Ghi chú','area'],['img','Ảnh đặt phòng','image']]],
- expenses:['Khoản chi',[['title','Chi việc gì','text',1],['cat','Loại','select',CATS.map(c=>c[0])],['amount','Số tiền','number',1],['cur','Loại tiền','cur'],['by','Ai trả','member'],['for','Chia cho','members'],['date','Ngày','date']]],
+ expenses:['Khoản chi',[['title','Chi việc gì','text',1],['cat','Loại','select',CATS.map(c=>c[0])],['amount','Số tiền','number'],['cur','Loại tiền','cur'],['by','Ai trả','payer'],['for','Chia đều cho','members'],['shares','Hoặc chia không đều: ghi phần của từng người','shares'],['date','Ngày','date']]],
+ funds:['Góp quỹ',[['who','Ai góp','member'],['amount','Số tiền (số âm là rút lại)','signed',1],['cur','Loại tiền','cur'],['date','Ngày','date'],['note','Ghi chú']]],
  todos:['Việc cần làm',[['text','Việc','text',1],['who','Ai lo']]],
  saved:['Mục đã lưu',[['title','Tiêu đề','text',1],['date','Gắn vào ngày','date'],['text','Nội dung dán vào','area'],['link','Link'],['img','Ảnh chụp','image']]],
  contacts:['Liên hệ',[['name','Tên','text',1],['role','Vai trò'],['phone','Số điện thoại','tel']]]
@@ -49,10 +50,13 @@ function field(t,[k,l,type='text',req],v){const id='f_'+k,r=req===1?' required':
  if(type==='area')h=`<textarea id="${id}" name="${k}">${esc(v)}</textarea>`;
  else if(type==='select')h=`<select id="${id}" name="${k}">${opt(req,v)}</select>`;
  else if(type==='cur')h=`<select id="${id}" name="${k}">${opt(Object.keys(t.rates),v)}</select>`;
- else if(type==='member')h=`<select id="${id}" name="${k}">${opt(t.members,v)}</select>`;
+ else if(type==='member')h=`<select id="${id}" name="${k}">${opt(v&&!t.members.includes(v)?[...t.members,v]:t.members,v)}</select>`;
+ else if(type==='payer')h=`<select id="${id}" name="${k}">${opt([...new Set([...t.members,'Quỹ chung',...(v?[v]:[])])],v)}</select>`;
+ else if(type==='shares')return `<details${v?' open':''}><summary>${l}</summary><div class="shares">${t.members.map((m,i)=>`<label>${esc(m)}<input name="sh${i}" type="number" step="any" inputmode="decimal" value="${esc(v&&v[m]!=null?v[m]:'')}"></label>`).join('')}</div><p class="sub">Bỏ trống hết nếu chia đều. Số tiền của khoản chi sẽ bằng tổng các ô.</p></details>`;
+ else if(type==='signed')h=`<input id="${id}" name="${k}" type="number" step="any" value="${esc(v)}"${r}>`;
  else if(type==='members')return `<label>${l}</label><div class="ck">${t.members.map(m=>`<label><input type="checkbox" name="${k}" value="${esc(m)}"${!v||v.includes(m)?' checked':''}>${esc(m)}</label>`).join('')}</div>`;
  else if(type==='image')h=`<input id="${id}" name="${k}" type="file" accept="image/*">${safeImg(v)?`<img class="att" src="${v}" alt=""><div class="ck"><label><input type="checkbox" name="${k}_del">Xoá ảnh này</label></div>`:''}`;
- else h=`<input id="${id}" name="${k}" type="${type}" value="${esc(v)}"${type==='number'?' step="any" min="0" inputmode="decimal"':''}${r}>`;
+ else h=`<input id="${id}" name="${k}" type="${type}" value="${esc(v)}"${type==='number'?' step="any" inputmode="decimal"':''}${r}>`;
  return `<label for="${id}">${l}</label>${h}`}
 function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const s=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};i.onerror=rej;i.src=u})}
 function dialog(title,body,onsave,ondel){const d=$('#dlg');
@@ -63,22 +67,33 @@ function dialog(title,body,onsave,ondel){const d=$('#dlg');
 function edit(list,id,preset={}){const t=trip(),[title,fields]=F[list],item=t[list].find(x=>x.id===id),v=item||preset;
  dialog((item?'Sửa ':'Thêm ')+title.toLowerCase(),fields.map(f=>field(t,f,v[f[0]]??(f[2]==='members'?null:''))).join(''),async fd=>{
   const o=item?{...item}:{id:uid()};
+  let sh=null;if(list==='expenses'){t.members.forEach((m,i)=>{const x=String(fd.get('sh'+i)||'').trim();if(x!=='')(sh=sh||{})[m]=+x})}
   for(const [k,,type] of fields){
+   if(type==='shares'){if(sh)o[k]=sh;else delete o[k];continue}
+   if(sh&&k==='for'){o[k]=Object.keys(sh);continue}
    if(type==='members'){o[k]=fd.getAll(k);if(!o[k].length){say('Chọn ít nhất một người để chia.');return false}}
    else if(type==='image'){const f=fd.get(k);if(f&&f.size){try{o[k]=await shrink(f)}catch(e){say('Không đọc được ảnh này.');return false}}else if(fd.get(k+'_del'))o[k]=''}
    else o[k]=String(fd.get(k)||'').trim()}
+  if(list==='expenses'){if(sh)o.amount=String(Math.round(Object.values(sh).reduce((a,b)=>a+b,0)*100)/100);if(o.amount===''){say('Ghi số tiền, hoặc phần của từng người.');return false}}
   if(item)t[list][t[list].indexOf(item)]=o;else{const k=list==='stops'&&o.time?t.stops.findIndex(x=>x.date===o.date&&x.time&&x.time>o.time):-1;if(k<0)t[list].push(o);else t[list].splice(k,0,o)}},item?()=>{t[list]=t[list].filter(x=>x.id!==id)}:null)}
 
 /* money: balances in VND, then who pays whom */
-function settle(t){const bal={};t.members.forEach(m=>bal[m]=0);let total=0;
- t.expenses.forEach(e=>{const v=(+e.amount||0)*(+t.rates[e.cur]||0),f=(e.for&&e.for.length?e.for:t.members);total+=v;bal[e.by]=(bal[e.by]||0)+v;f.forEach(m=>bal[m]=(bal[m]||0)-v/f.length)});
+const rate=(t,c)=>+t.rates[c]||0;
+function sharesOf(t,e){if(e.shares&&Object.keys(e.shares).length)return e.shares;const f=e.for&&e.for.length?e.for:t.members,o={};f.forEach(m=>o[m]=(+e.amount||0)/f.length);return o}
+function ledger(t){const P={},at=m=>P[m]||(P[m]={used:0,paid:0,fund:0,cur:{}}),cu=(m,c)=>at(m).cur[c]||(at(m).cur[c]={in:0,used:0});let total=0,pool=0;t.members.forEach(at);
+ (t.funds||[]).forEach(f=>{const v=(+f.amount||0)*rate(t,f.cur);at(f.who).fund+=v;pool+=v;cu(f.who,f.cur).in+=+f.amount||0});
+ t.expenses.forEach(e=>{const v=(+e.amount||0)*rate(t,e.cur),kitty=e.by==='Quỹ chung';total+=v;if(kitty)pool-=v;else at(e.by).paid+=v;
+  Object.entries(sharesOf(t,e)).forEach(([m,x])=>{at(m).used+=x*rate(t,e.cur);if(kitty)cu(m,e.cur).used+=+x})});
+ return {P,total,pool}}
+function settle(t){const {P,total,pool}=ledger(t),bal={};Object.entries(P).forEach(([m,p])=>bal[m]=p.paid+p.fund-p.used);
+ if(t.keeper&&t.keeper in bal)bal[t.keeper]-=pool;
  const d=Object.entries(bal).filter(x=>x[1]<-.5).map(x=>[x[0],-x[1]]),c=Object.entries(bal).filter(x=>x[1]>.5),out=[];
  let i=0,j=0;while(i<d.length&&j<c.length){const m=Math.min(d[i][1],c[j][1]);out.push([d[i][0],c[j][0],m]);d[i][1]-=m;c[j][1]-=m;if(d[i][1]<.5)i++;if(c[j][1]<.5)j++}
- return {total,out}}
+ return {total,out,P,bal}}
 
 /* ---------- look ---------- */
 const P=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const IC={home:'<path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/>',plan:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',ticket:'<path d="M3 8a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4zM14 6v12"/>',money:'<path d="M3 7a2 2 0 012-2h12v4M3 7v10a2 2 0 002 2h15V9H5a2 2 0 01-2-2zM16 14h.5"/>',book:'<path d="M5 5a2 2 0 012-2h12v15H7a2 2 0 00-2 2zM5 20a1 1 0 001 1h13"/>',
+const IC={swap:'<path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4"/>',home:'<path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/>',plan:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',ticket:'<path d="M3 8a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4zM14 6v12"/>',money:'<path d="M3 7a2 2 0 012-2h12v4M3 7v10a2 2 0 002 2h15V9H5a2 2 0 01-2-2zM16 14h.5"/>',book:'<path d="M5 5a2 2 0 012-2h12v15H7a2 2 0 00-2 2zM5 20a1 1 0 001 1h13"/>',
  pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',bed:'<path d="M3 19V6M3 14h18v5M21 14v-2a3 3 0 00-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/>',map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',check:'<path d="M5 13l4 4L19 7"/>',sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/>',
  gear:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3.5 3.5 0 010 7M17 14c2.5.5 4 2.5 4 6"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',car:'<path d="M5 16v-4l2-5h10l2 5v4zM3 16h18M7 19v-3M17 19v-3M5 12h14"/>',plane:'<path d="M21 3L3 11l7 3 3 7zM10 14l11-11"/>',bus:'<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 20v-3M16 20v-3"/>',
  camera:'<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>',food:'<path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 1-3 3-3 6s1 4 3 4v8M17 3v10"/>',phone:'<path d="M6 3h4l2 5-2.5 1.5a11 11 0 005 5L16 12l5 2v4a2 2 0 01-2 2A16 16 0 014 5a2 2 0 012-2z"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',save:'<path d="M6 3h12v18l-6-4-6 4z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.500" r="1.200"/>',clip:'<path d="M20 11l-8 8a5 5 0 01-7-7l9-9a3.500 3.500 0 015 5l-9 9a2 2 0 01-3-3l8-8"/>',pass:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>',sim:'<path d="M7 3h7l4 4v14H6V4zM9 12h6v5H9z"/>',pill:'<path d="M10.500 20.500a4.900 4.900 0 01-7-7l10-10a4.900 4.900 0 017 7zM8.500 8.500l7 7"/>',plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"/>',down:'<path d="M12 3v11M8 10l4 4 4-4M4 15v5h16v-5"/>'};
@@ -86,7 +101,7 @@ const ic=n=>P(IC[n]||IC.check);
 const art=k=>'data:image/svg+xml,'+encodeURIComponent(ART[k]);
 const SCENES=['city','sea','oasis','temple','nile','desert','pyramid','fuji'];
 function scene(text){const s=String(text||'').toLowerCase();
- for(const [re,k] of [[/giza|kim tự|pyramid/,'pyramid'],[/sa mạc|desert/,'desert'],[/siwa|oasis/,'oasis'],[/abu simbel|luxor|đền|temple|chùa/,'temple'],[/aswan|nile|sông/,'nile'],[/alexandria|đà nẵng|nha trang|phú quốc|biển|beach/,'sea'],[/nhật|japan|tokyo|fuji|kyoto|osaka/,'fuji'],[/ai cập|egypt/,'pyramid'],[/cairo|hà nội|sài gòn|hcm|bangkok|seoul|paris/,'city'],[/bay |sgn|kuala|flight/,'sea']])if(re.test(s))return k;
+ for(const [re,k] of [[/giza|kim tự|pyramid/,'pyramid'],[/sa mạc|desert/,'desert'],[/siwa|oasis/,'oasis'],[/abu simbel|luxor|đền|temple|chùa/,'temple'],[/aswan|nile|sông/,'nile'],[/lào|viên chăn|luang/,'temple'],[/vang vi|nong khiaw|kolsai|saty|hồ /,'oasis'],[/song kul|arashan|karakol/,'desert'],[/almaty|bishkek|tashkent|khiva|bukhara|samarkand|kazakhstan/,'city'],[/alexandria|đà nẵng|nha trang|phú quốc|biển|beach/,'sea'],[/nhật|japan|tokyo|fuji|kyoto|osaka/,'fuji'],[/ai cập|egypt/,'pyramid'],[/cairo|hà nội|sài gòn|hcm|bangkok|seoul|paris/,'city'],[/bay |sgn|kuala|flight/,'sea']])if(re.test(s))return k;
  let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return SCENES[h%6]}
 const pic=(own,text)=>safeImg(own)||art(scene(text));
 const hero=(src,small,title,o={})=>`<header class="hero" style="height:${o.h||230}px"><img src="${src}" alt=""><div class="htop">${o.left||''}<span class="grow"></span>${o.right||''}</div><div class="htext"><div>${small||''}</div><h1>${title}</h1></div></header>`;
@@ -110,6 +125,10 @@ const link=(a,label,arg='')=>`<button type="button" class="link" data-a="${a}" d
 const byDate=(a,k,k2)=>[...a].sort((x,y)=>((x[k]||'')+(x[k2]||'')).localeCompare((y[k]||'')+(y[k2]||'')));
 const backBtn=to=>rbtn('go','back','Quay lại',to);
 const savedCard=x=>card(`<div class="top"><b>${esc(x.title)}</b>${rbtn('edit','edit','Sửa','saved:'+x.id)}</div>${x.date?`<div class="sub">Ngày ${vd(x.date)}</div>`:''}${x.text?`<div class="pre">${esc(x.text)}</div>`:''}${img(x.img)}${safeUrl(x.link)?`<div class="acts">${ext(x.link,'Mở link','arrow')}</div>`:''}`);
+
+const vnd=v=>money(Math.round(v)||0,'VND');
+function expCard(t,e,me){const sh=sharesOf(t,e),who=Object.keys(sh),all=who.length===t.members.length,even=!e.shares||Object.values(sh).every(x=>Math.abs(x-Object.values(sh)[0])<1);
+ return `<button type="button" class="card exp" data-a="edit" data-v="expenses:${e.id}"><span class="top"><b>${esc(e.title)}</b><b>${money(e.amount,esc(e.cur))}</b></span><span class="sub">${esc(e.by)} trả · ${all?'cả nhóm':who.map(esc).join(', ')}${even?'':' (không đều)'}${e.date?' · '+vd(e.date):''}</span>${me?`<span class="sub mine">Phần của ${esc(me)}: ${money(Math.round(sh[me]*100)/100,esc(e.cur))}</span>`:''}</button>`}
 
 /* ---------- route map (Egypt file) ---------- */
 const hasMap=t=>/ai cập|egypt/i.test(t.name);
@@ -137,13 +156,13 @@ const V={
  plan(t){const ds=days(t);if(!ds.includes(day))day=ds[0]||null;const st=t.stops.filter(s=>s.date===day),sv=t.saved.filter(x=>x.date&&x.date===day),city=st.find(s=>s.city),name=city?city.city:t.name;
   return hero(pic(st.map(s=>s.img).find(safeImg),name),day?`Ngày ${ds.indexOf(day)+1} / ${ds.length} · ${vd(day)}`:'',esc(name),{h:240,left:rbtn('trips','back','Đổi chuyến')})+
   `<div class="dates">${ds.map(d=>`<button type="button" class="${d===day?'on':''}" data-a="day" data-v="${d}" aria-label="Ngày ${vd(d)}"><small>${wd(d)}</small><b>${d.slice(8)}</b></button>`).join('')}</div>
-  <div class="pad tl">${st.map((s,i)=>`<div class="step"><div class="rail"><span>${ic(stopIcon(s))}</span></div><button type="button" class="card" data-a="detail" data-v="${s.id}"><span class="when"><span>${esc(s.time)||i+1}</span><span>${esc(s.price)}</span></span><b>${esc(s.name)}</b>${s.note?`<span class="sub">${esc(s.note)}</span>`:''}</button></div>`).join('')||empty('Ngày này chưa có gì.')}${sv.length?sec('Đã lưu cho ngày này')+sv.map(savedCard).join(''):''}</div>${fab('add','stops','Thêm điểm đến')}`},
+  <div class="pad tl">${st.map((s,i)=>`<div class="step"><div class="rail"><span>${ic(stopIcon(s))}</span></div><button type="button" class="card" data-a="detail" data-v="${s.id}"><span class="when"><span>${esc(s.time)||i+1}</span><span>${esc(s.price)}</span></span><b>${esc(s.name)}</b>${s.note?`<span class="sub">${esc(s.note)}</span>`:''}</button><button type="button" class="mv" data-a="move" data-v="${s.id}" aria-label="Đổi giờ hoặc ngày: ${esc(s.name)}">${ic('swap')}</button></div>`).join('')||empty('Ngày này chưa có gì.')}${sv.length?sec('Đã lưu cho ngày này')+sv.map(savedCard).join(''):''}</div>${fab('add','stops','Thêm điểm đến')}`},
 
  detail(t){const s=t.stops.find(x=>x.id===open_);if(!s){view='plan';return V.plan(t)}const ds=days(t),info=[['clock',s.hours||s.time,'Giờ','#FDEAF0'],['ticket',s.price,'Giá vé','#FFF1D6'],['pin',s.city,'Khu vực','#E6DFF8']].filter(x=>x[1]);
   return hero(pic(s.img,s.name+' '+s.city),`Ngày ${ds.indexOf(s.date)+1} · ${vd(s.date)}`,esc(s.name),{h:320,left:rbtn('tab','back','Quay lại','plan'),right:rbtn('edit','edit','Sửa','stops:'+s.id)})+
   `<div class="pad">${info.length?`<div class="facts">${info.map(([i,v,l,c])=>`<div class="card"><span style="background:${c}">${ic(i)}</span><b>${esc(v)}</b><small>${l}</small></div>`).join('')}</div>`:''}${s.note?card(`<div class="pre">${esc(s.note)}</div>`):''}
   ${sec('Địa chỉ')}<a class="mapbox" target="_blank" rel="noopener" href="${mapUrl(stopQ(s))}"><span class="streets"><i></i></span><span class="addr">${ic('pin')}<span class="grow">${esc(stopQ(s))}</span><em>Chỉ đường</em></span></a>
-  ${wide('driver','Đưa tài xế xem','car',s.id)}${wide('add','Thêm khoản chi','money','expenses','soft w')}${safeImg(s.img)?'':wide('edit','Thêm ảnh thật cho điểm này','camera','stops:'+s.id,'soft w')}</div>`},
+  ${wide('move','Đổi giờ, đổi ngày','swap',s.id,'soft w')}${wide('driver','Đưa tài xế xem','car',s.id)}${wide('add','Thêm khoản chi','money','expenses','soft w')}${safeImg(s.img)?'':wide('edit','Thêm ảnh thật cho điểm này','camera','stops:'+s.id,'soft w')}</div>`},
 
  tickets(t){const flights=byDate(t.tickets,'date','dep'),CODE={'TP.HCM':'SGN','Kuala Lumpur':'KUL','Cairo':'CAI','Aswan':'ASW','Luxor':'LXR','Hà Nội':'HAN','Đà Nẵng':'DAD','Bangkok':'BKK','Tokyo':'NRT','Osaka':'KIX','Seoul':'ICN'};
   const end=n=>CODE[n]?`<b>${CODE[n]}</b><small>${esc(n)}</small>`:`<b class="long">${esc(n)}</b>`;
@@ -153,13 +172,24 @@ const V={
   `<div class="pad"><div class="seg">${[['tickets','ticket','Vé đi lại'],['hotels','bed','Khách sạn']].map(([k,i,l])=>`<button type="button" class="${tab2===k?'on':''}" data-a="seg" data-v="${k}">${ic(i)}${l}</button>`).join('')}</div>
   ${h?byDate(t.hotels,'in').map(hotel).join('')||empty('Chưa có khách sạn.'):flights.map(tk).join('')||empty('Chưa có vé.')}${wide('add',h?'Thêm khách sạn':'Thêm vé','plus',h?'hotels':'tickets')}</div>`},
 
- money(t){const {total,out}=settle(t),cats=CATS.map(([n,c])=>[n,c,t.expenses.filter(e=>(CATS.some(k=>k[0]===e.cat)?e.cat:'Khác')===n).reduce((a,e)=>a+(+e.amount||0)*(+t.rates[e.cur]||0),0)]).filter(x=>x[2]>0);
+ money(t){const {total,out,P,bal}=settle(t),cats=CATS.map(([n,c])=>[n,c,t.expenses.filter(e=>(CATS.some(k=>k[0]===e.cat)?e.cat:'Khác')===n).reduce((a,e)=>a+(+e.amount||0)*rate(t,e.cur),0)]).filter(x=>x[2]>0);
   let at=0;const ring=cats.map(([,c,v])=>{const a=at;at+=v/total*100;return `${c} ${a}% ${at}%`}).join(',');
+  const person=(m,i)=>{const p=P[m],d=Math.round(bal[m]);return `<button type="button" class="card person" data-a="person" data-v="${esc(m)}">${face(m,i)}<span class="grow"><b>${esc(m)}</b><span class="sub">Đã tiêu ${vnd(p.used)}</span></span>${t.noBalance?'':`<span class="r"><b class="${d<0?'owe':'left'}">${d>0?'+':''}${vnd(d)}</b><span class="sub">${d<0?'còn thiếu':d>0?'còn dư':'đủ'}</span></span>`}</button>`};
   return hero(art('pyramid'),`Nhóm ${t.members.length} người`,'Chi phí <b>cả nhóm</b>',{left:rbtn('trips','back','Đổi chuyến')})+
-  `<div class="pad"><div class="total"><small>Tổng đã chi</small><b>${money(Math.round(total),'VND')}</b><div class="top">${faces(t)}<span>mỗi người ${money(Math.round(total/t.members.length),'VND')}</span></div></div>
-  ${cats.length?sec('Tiền đi đâu')+card(`<div class="donutrow"><div class="donut" style="background:conic-gradient(${ring})"><span>${(total/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})}tr</span></div><div class="grow">${cats.map(([n,c,v])=>`<div class="top leg"><span><i style="background:${c}"></i>${n}</span><b>${money(Math.round(v),'VND')}</b></div>`).join('')}</div></div>`):''}
-  ${sec('Ai trả ai')}${out.length?out.map(([a,b,v])=>card(`<div class="top"><span class="rowb">${face(a,t.members.indexOf(a))}${ic('arrow')}${face(b,t.members.indexOf(b))}<span>${esc(a)} → ${esc(b)}</span></span><b>${money(Math.round(v),'VND')}</b></div>`)).join(''):empty('Chưa ai nợ ai.')}
-  ${sec('Các khoản',link('settings','Tỉ giá',t.id))}${byDate(t.expenses,'date').reverse().map(e=>`<button type="button" class="card exp" data-a="edit" data-v="expenses:${e.id}"><span class="top"><b>${esc(e.title)}</b><b>${money(e.amount,esc(e.cur))}</b></span><span class="sub">${esc(e.by)} trả · chia ${(e.for||t.members).length} người · ${vd(e.date)}</span></button>`).join('')||empty('Chưa có khoản chi.')}${wide('add','Thêm khoản chi','plus','expenses')}</div>`},
+  `<div class="pad"><div class="total"><small>Tổng đã chi</small><b>${vnd(total)}</b><div class="top">${faces(t)}<span>${t.expenses.length} khoản</span></div></div>
+  ${t.expenses.length?sec('Mỗi người')+(t.settled&&!t.noBalance?'<p class="sub">Số dư do app tính từ các khoản đã nhập. Số chốt theo file ở mục Ai trả ai.</p>':'')+Object.keys(P).filter(m=>m!=='Quỹ chung').map(person).join(''):''}
+  ${sec('Ai trả ai')}${t.settled?card(`<div class="pre">${esc(t.settled)}</div>`):out.length?out.map(([a,b,v])=>card(`<div class="top"><span class="rowb">${face(a,t.members.indexOf(a))}${ic('arrow')}${face(b,t.members.indexOf(b))}<span>${esc(a)} → ${esc(b)}</span></span><b>${vnd(v)}</b></div>`)).join(''):empty('Chưa ai nợ ai.')}
+  ${cats.length?sec('Tiền đi đâu')+card(`<div class="donutrow"><div class="donut" style="background:conic-gradient(${ring})"><span>${(total/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})}tr</span></div><div class="grow">${cats.map(([n,c,v])=>`<div class="top leg"><span><i style="background:${c}"></i>${n}</span><b>${vnd(v)}</b></div>`).join('')}</div></div>`):''}
+  ${sec('Quỹ chung',link('add','Góp quỹ','funds'))}${t.funds.length?byDate(t.funds,'date').map(f=>`<button type="button" class="card exp" data-a="edit" data-v="funds:${f.id}"><span class="top"><b>${esc(f.who)} ${+f.amount<0?'rút':'góp'}</b><b>${money(Math.abs(f.amount),esc(f.cur))}</b></span>${f.note?`<span class="sub">${esc(f.note)}</span>`:''}</button>`).join(''):empty('Chưa ai góp quỹ.')}
+  ${sec('Các khoản',link('settings','Tỉ giá',t.id))}${byDate(t.expenses,'date').reverse().map(e=>expCard(t,e)).join('')||empty('Chưa có khoản chi.')}${wide('add','Thêm khoản chi','plus','expenses')}</div>`},
+
+ person(t){const m=open_,{P,bal}=settle(t),p=P[m];if(!p){view='money';return V.money(t)}
+  const mine=byDate(t.expenses,'date').reverse().filter(e=>sharesOf(t,e)[m]!=null),row=(l,v)=>`<div class="top"><span>${l}</span><b>${v}</b></div>`;
+  const funds=Object.entries(p.cur).filter(([,c])=>c.in||c.used).map(([c,x])=>{const left=Math.round((x.in-x.used)*100)/100;return card(row('Được chia từ quỹ (đã góp)',money(x.in,esc(c)))+row('Đã dùng',money(x.used,esc(c)))+row(left<0?'Dùng lố':'Còn dư',`<span class="${left<0?'owe':'left'}">${money(Math.abs(left),esc(c))}</span>`))}).join('');
+  return hero(art('sea'),'Chi tiêu của',`<b>${esc(m)}</b>`,{h:200,left:rbtn('tab','back','Quay lại','money')})+
+  `<div class="pad">${card(t.noBalance?row('Phần đã tiêu',vnd(p.used)):row('Phần đã tiêu',vnd(p.used))+row('Đã tự trả cho nhóm',vnd(p.paid))+row('Đã góp quỹ',vnd(p.fund))+row(bal[m]<-.5?'Còn thiếu':'Còn dư',`<span class="${bal[m]<-.5?'owe':'left'}">${vnd(Math.abs(bal[m]))}</span>`)+(t.keeper===m?'<p class="sub">Người giữ quỹ, số này đã tính cả tiền quỹ.</p>':''))}
+  ${funds&&!t.noBalance?sec('Quỹ chung theo từng loại tiền')+funds:''}
+  ${sec(`${mine.length} khoản có phần của ${esc(m)}`)}${mine.map(e=>expCard(t,e,m)).join('')}</div>`},
 
  more(t){
   if(sub==='todos'){const n=t.todos.length,done=t.todos.filter(x=>x.done).length;
@@ -191,10 +221,10 @@ function settings(id){const t=S.trips.find(x=>x.id===id);
  <label for="cv">Ảnh bìa (ảnh thật của bạn)</label><input id="cv" name="cover" type="file" accept="image/*">${t.cover?'<div class="ck"><label><input type="checkbox" name="cover_del">Xoá ảnh bìa</label></div>':''}<label for="m">Thành viên (cách nhau bằng dấu phẩy)</label><input id="m" name="members" value="${esc(t.members.join(', '))}"><label for="r">Tỉ giá ra VND, mỗi dòng một loại</label><textarea id="r" name="rates">${Object.entries(t.rates).filter(([k])=>k!=='VND').map(([k,v])=>esc(k+' = '+v)).join('\n')}</textarea>`,
  async fd=>{const f=fd.get('cover');let cover=fd.get('cover_del')?'':t.cover;if(f&&f.size){try{cover=await shrink(f)}catch(e){say('Không đọc được ảnh này.');return false}}
   const m=[...new Set(String(fd.get('members')).split(',').map(x=>x.trim()).filter(Boolean))];
-  const used=new Set(t.expenses.flatMap(e=>[e.by,...(e.for||[])]));const lost=[...used].filter(x=>!m.includes(x));
+  const used=new Set([...t.expenses.flatMap(e=>[e.by,...(e.for||[]),...Object.keys(e.shares||{})]),...(t.funds||[]).map(f=>f.who)]);const lost=[...used].filter(x=>t.members.includes(x)&&!m.includes(x));
   if(lost.length){say(lost.join(', ')+' đang có trong khoản chi, nên chưa xoá hay đổi tên được.');return false}
   const rates={VND:1};for(const line of String(fd.get('rates')).split('\n')){if(!line.trim())continue;const x=line.match(/^\s*([A-Za-z]{3})\s*=\s*([\d.]+)\s*$/);if(!x||!+x[2]){say('Tỉ giá viết như: USD = 26000');return false}rates[x[1].toUpperCase()]=+x[2]}
-  const gone=t.expenses.find(e=>!rates[e.cur]);if(gone){say('Loại tiền '+gone.cur+' đang dùng trong khoản chi.');return false}
+  const gone=[...t.expenses,...(t.funds||[])].find(e=>!rates[e.cur]);if(gone){say('Loại tiền '+gone.cur+' đang dùng trong khoản chi.');return false}
   Object.assign(t,{cover,name:String(fd.get('name')).trim(),start:fd.get('start'),end:fd.get('end'),members:m.length?m:['Mình'],rates})},
  ()=>{S.trips=S.trips.filter(x=>x.id!==id);if(S.cur===id){S.cur=null;view='trips'}})}
 
@@ -206,7 +236,7 @@ function importData(){const i=document.createElement('input');i.type='file';i.ac
 
 const A={
  trips(){view='trips'},open(v){S.cur=v;view='today';day=null;legSel=null;tab2='tickets';save()},go(v){view='more';sub=v},
- detail(v){open_=v;view='detail'},seg(v){tab2=v},leg(v){legSel=+v},driver(v){driver(v);return false},
+ detail(v){open_=v;view='detail'},person(v){open_=v;view='person'},move(v){moveStop(v);return false},seg(v){tab2=v},leg(v){legSel=+v},driver(v){driver(v);return false},
  day(v){day=v},add(v){edit(v,null,v==='stops'?{date:day}:v==='expenses'?{date:iso(new Date()),by:trip().members[0]}:{})},
  edit(v){const [l,id]=v.split(':');edit(l,id)},tick(v){const x=trip().todos.find(x=>x.id===v);x.done=!x.done;save()},
  settings(v){settings(v)},wx(){weather();return false},export(){exportData();return false},import(){importData();return false},
@@ -223,11 +253,22 @@ function render(){const t=trip();if(!t)view='trips';
  const on=$('.dates .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.clientWidth/2;
  const n=$('nav');n.hidden=view==='trips'||view==='detail';
  n.innerHTML=[['today','home','Hôm nay'],['plan','plan','Lịch trình'],['tickets','ticket','Vé'],['money','money','Chi phí'],['more','book','Cẩm nang']].map(([k,i,l])=>`<button type="button" class="${view===k?'on':''}" data-a="tab" data-v="${k}"><span>${ic(i)}</span>${l}</button>`).join('')}
+/* move a stop: new time, another day, or up/down inside the day */
+function placeStop(t,s){const k=s.time?t.stops.findIndex(x=>x.date===s.date&&x.time&&x.time>s.time):-1;if(k<0)t.stops.push(s);else t.stops.splice(k,0,s)}
+function moveStop(id){const t=trip(),s=t.stops.find(x=>x.id===id),d=$('#dlg'),ds=days(t);
+ const same=()=>t.stops.filter(x=>x.date===s.date),i=same().indexOf(s),n=same().length;
+ d.innerHTML=`<form><h2 style="margin-top:0">${esc(s.name)}</h2><label for="md">Chuyển sang ngày</label><select id="md">${ds.map((x,k)=>`<option value="${x}"${x===s.date?' selected':''}>Ngày ${k+1} · ${wd(x)} ${vd(x)}</option>`).join('')}</select><label for="mt">Giờ (để trống nếu chưa biết)</label><input id="mt" type="time" value="${esc(s.time)}"><div class="msg" role="alert" hidden></div><button class="main" type="submit">Lưu</button><div class="acts"><button type="button" data-up${i?'':' disabled'}>Đưa lên trước</button><button type="button" data-down${i<n-1?'':' disabled'}>Đưa xuống sau</button></div><div class="acts center"><button type="button" class="soft" data-x>Đóng</button></div></form>`;
+ const done=()=>{d.close();save();render()};
+ const swap=step=>{const other=same()[i+step],a=t.stops.indexOf(s),b=t.stops.indexOf(other);[t.stops[a],t.stops[b]]=[t.stops[b],t.stops[a]];done()};
+ d.querySelector('[data-up]').onclick=()=>swap(-1);d.querySelector('[data-down]').onclick=()=>swap(1);d.querySelector('[data-x]').onclick=()=>d.close();
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();const date=d.querySelector('#md').value,time=d.querySelector('#mt').value;
+  if(date!==s.date||time!==(s.time||'')){t.stops.splice(t.stops.indexOf(s),1);s.date=date;s.time=time;placeStop(t,s);if(view==='plan')day=date}
+  done()};d.showModal()}
 function driver(id){const s=trip().stops.find(x=>x.id===id);const d=$('#dlg');
  d.innerHTML=`<h2>Đưa tài xế xem</h2><div class="card drv">${esc(stopQ(s))}</div>${ext(mapUrl(stopQ(s)),'Mở bản đồ cho tài xế','map','main')}<div class="acts center"><button type="button" class="soft" data-x>Đóng</button></div>`;
  d.querySelector('[data-x]').onclick=()=>d.close();d.showModal()}
 A.tab=v=>{view=v;sub='menu';if(v==='tickets')tab2='tickets'};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(A[b.dataset.a](b.dataset.v)!==false)render()});
-(async()=>{dbh=await openDb();if(!dbh)warn();const s=await dbGet();if(s&&Array.isArray(s.trips))S=s;render();
+(async()=>{dbh=await openDb();if(!dbh)warn();const s=await dbGet();if(s&&Array.isArray(s.trips))S=s;S.trips.forEach(t=>LISTS.forEach(k=>t[k]=t[k]||[]));render();
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
  if(window.PWA&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();

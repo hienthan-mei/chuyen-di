@@ -99,3 +99,9 @@ img.att{width:100%;border-radius:16px;margin-top:8px;display:block}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,107,147,.7)}100%{box-shadow:0 0 0 14px rgba(229,107,147,0)}}
 .enter .pad>*{animation:up .45s cubic-bezier(.2,.8,.2,1) both}.enter .pad>*:nth-child(2){animation-delay:.05s}.enter .pad>*:nth-child(3){animation-delay:.1s}.enter .pad>*:nth-child(n+4){animation-delay:.15s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.step{position:relative}.step .card{padding-right:50px}.mv{position:absolute;right:8px;bottom:22px;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:50%;background:var(--tint);color:var(--rose);display:grid;place-items:center}.mv svg{width:18px;height:18px}
+.person{display:flex;align-items:center;gap:12px;margin-bottom:10px}.person .grow{display:flex;flex-direction:column;min-width:0}.person .r{display:flex;flex-direction:column;align-items:flex-end}
+.owe{color:#C0392B}.left{color:#2E8B62}.mine{color:var(--rose);font-weight:700}
+details summary{margin:12px 0 6px;color:var(--rose);font-weight:700}.shares label{display:flex;align-items:center;gap:10px;margin:6px 0}.shares input{flex:1;min-width:0}
+.acts button:disabled{opacity:.4}
+.card.person{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left}.card.person .grow{flex:1}
